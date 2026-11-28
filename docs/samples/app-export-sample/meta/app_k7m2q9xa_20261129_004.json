@@ -1,0 +1,18 @@
+{
+  "format_version": 1,
+  "id": "app_k7m2q9xa_20261129_004",
+  "group": "k7m2q9xa_20261129",
+  "date": "2026-11-29",
+  "kind": "scan",
+  "user_action": "confirmed",
+  "model_version": "v1",
+  "conf_threshold": 0.15,
+  "consent_version": 1,
+  "image": {
+    "width": 1280,
+    "height": 546
+  },
+  "model_boxes": [],
+  "final_boxes": [],
+  "removed_boxes": []
+}

@@ -43,6 +43,7 @@ Members 2 and 3: fill in your row in your first pull request.
 ```
 python scripts/inspect_dataset.py <dataset.zip or folder> [--drop Larva]
 python scripts/merge_datasets.py [--zip] [--overwrite]
+python scripts/check_app_export.py <app export .zip or folder>   # format: docs/app-training-data.md
 ```
 Training: `notebooks/train_baseline_kaggle.ipynb` on Kaggle (or `train_baseline.ipynb` on Colab).
 Phone model: `notebooks/export_tflite.ipynb` on Colab (CPU is enough).

@@ -473,3 +473,38 @@ A teammate tested the app on a small phone and everything was too big. On the Ma
 2. In the Hotspots card, what does a bar that is mostly green and blue tell a barangay worker?
 3. Why did the font need a small workaround with `google_fonts` version 9?
 4. Why does the pin card have a maximum height instead of a fixed one?
+
+## Part 9: The app training data format (2026-11-29)
+
+**Files:** [`docs/app-training-data.md`](docs/app-training-data.md) (the format), [`scripts/check_app_export.py`](scripts/check_app_export.py) (the checker), [`docs/samples/app-export-sample/`](docs/samples/app-export-sample/) (a sample).
+**Why:** Feature 1, "Fix the label" (`docs/app-feature-roadmap.md`), turns users' corrections into training photos. Before Member 3 builds the save step, Member 1 and Member 3 agree on exactly what a saved example looks like. Writing the contract first means the app and the training pipeline can be built at the same time without surprises.
+
+### Why it is built this way
+
+| Choice | Why |
+|---|---|
+| **The same YOLO layout as our datasets** (`data.yaml`, `train/images`, `train/labels`) | One export works unchanged with `inspect_dataset.py`, Roboflow and the merge script. No converter to write or maintain |
+| **`train/` is only a container** | Our tools and Roboflow read photos inside a split folder; the merge script decides the real split |
+| **An extra `meta/` info file per photo** | Keeps what YOLO has no place for: what the model said, what the user changed, which model version. That turns corrections into a report card of the model's mistakes |
+| **Boxes relative to the saved photo**, not the 640 × 640 model input | The model sees a letterboxed photo with grey bars. Boxes saved in that space would be shifted on the real photo |
+| **EXIF removed after applying rotation** | Phone photos hide the exact GPS location in EXIF. This one rule stops a training photo from revealing where a house is |
+| **No location, scan id, name or exact time** | The scan id would link a photo back to a pin on the shared map. We keep only what training needs |
+| **A random install code**, not the phone's ID | Groups one phone's photos without identifying a person |
+| **`group` = install + day** | Photos from one phone on one day are usually the same yard. All of them must land in one split, or the test score is inflated (the leakage lesson from Part 2) |
+| **Empty label files allowed** | "All correct" on a photo with no containers teaches the model what *not* to flag, which reduces false alarms |
+| **A checker that needs only Python** | It reads the JPEG headers itself (size, EXIF) instead of needing an image library, like our other scripts |
+
+### How the checker reads a JPEG without an image library
+A JPEG file is a row of **segments**, each starting with the byte `FF` and a marker byte. The checker walks them: the **APP1 segment starting with `Exif`** holds the hidden data (that's where GPS lives), and the **"start of frame" segment** holds the width and height. It stops at the start of the pixel data, so it never decodes the picture.
+
+### What was checked
+- The sample (4 examples: confirmed, relabeled, user-added with a removed false box, and an empty background photo) passes the checker as a folder and as a zip, and `inspect_dataset.py` reads it like any dataset (4 images, 3 boxes, 1 background).
+- A broken copy made on purpose (GPS EXIF in a photo, a `location` field hidden inside `image`, a label shifted as if the letterbox bars were forgotten, a missing info file) was caught: 5 errors, exit code 1.
+- The sample photos come from grace's (Public Domain) and were checked by eye: no faces, house numbers or plates.
+- **Not yet done:** an export from the real app (Member 3 builds the save step next) and the `app` source in `merge_datasets.py` (Member 1's next step).
+
+### Check questions
+1. A user's photo has its boxes saved relative to the 640 × 640 model input. What goes wrong when we train on it?
+2. Why must the app apply the photo's rotation *before* removing EXIF?
+3. Five photos from one phone on one day: why must they all be in the same split?
+4. Why is the scan id left out of the info file, even though it would make debugging easier?
