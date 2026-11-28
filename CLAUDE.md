@@ -47,3 +47,4 @@ python scripts/check_app_export.py <app export .zip or folder>   # format: docs/
 ```
 Training: `notebooks/train_baseline_kaggle.ipynb` on Kaggle (or `train_baseline.ipynb` on Colab).
 Phone model: `notebooks/export_tflite.ipynb` on Colab (CPU is enough).
+Dark exam: `python scripts/lowlight.py dark-test --zip`, then `notebooks/evaluate_models.ipynb` on Colab to score models on normal, shade, dusk and night.
