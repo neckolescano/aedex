@@ -3,6 +3,9 @@
 **Branch for the current task:** `model-v1-results`
 **Goal:** train the models, judge them by their scores, and build the **final model**.
 
+## Next: app features (agreed 2026-11-29)
+The app's next three features (Fix the label, Shared online map, Clean-up proof and barangay report) and **your part in each** are in [`docs/app-feature-roadmap.md`](../app-feature-roadmap.md). Read it before starting new work.
+
 ## Done so far
 - Datasets chosen, licenses checked, inspected and merged into **dataset v1** (7 classes, 4,979 images): see `BUILD-WALKTHROUGH.md` Parts 1 and 2.
 - Training notebooks for Colab and Kaggle (Part 3).

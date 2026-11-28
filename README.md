@@ -8,6 +8,8 @@ New to the project? Read [BUILD-WALKTHROUGH.md](BUILD-WALKTHROUGH.md): it explai
 
 **Team tasks:** [Member 1, model](docs/tasks/member-1-model.md) · [Member 2, Pail-Basin data](docs/tasks/member-2-pail-basin-data.md) · [Member 3, hotspot map](docs/tasks/member-3-hotspot-map.md). Working with an AI assistant? It reads [CLAUDE.md](CLAUDE.md) first, so just tell it which member you are.
 
+**Next app features:** [docs/app-feature-roadmap.md](docs/app-feature-roadmap.md): Fix the label, Shared online map, Clean-up proof and barangay report, with each member's tasks.
+
 ## Where the project is
 
 | Step | What | Status |
