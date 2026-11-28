@@ -546,3 +546,42 @@ The original `test/` stays **exactly** the same exam, so every model (v1, low-li
 2. Roboflow renames `app_k7m2q9xa_20261129_001.jpg` to `app_k7m2q9xa_20261129_001_jpg.rf.<hash>.jpg` and drops our info files. How does the script still know which group the photo belongs to?
 3. Why does the Philippine test set get its own folder instead of joining `test/`?
 4. A raw export has one photo that still carries EXIF data. What happens to the other photos in that export, and why is that the safer choice?
+
+## Part 11: The dark exam (2026-11-29)
+
+**Files:** [`scripts/lowlight.py`](scripts/lowlight.py) (makes photos look like low light), [`notebooks/evaluate_models.ipynb`](notebooks/evaluate_models.ipynb) (scores models on several exams, on Colab).
+**Why:** our training photos are mostly daylight, but clean-ups and evening walks happen in shade and dusk. Before spending a training run on low light, we **measure** how much model v1 actually suffers. The same dark photos then stay as a permanent exam for every future model.
+
+### How a photo is made "dark"
+Real low-light photos differ in several ways at once, so the script copies all of them, in this order:
+
+| Step | Imitates |
+|---|---|
+| Slight **blur** | A phone uses a slower shutter in the dark |
+| **Gamma curve** + lower **gain** | Shadows go black faster than bright areas; a flat "darken" looks fake |
+| Lower **contrast** and **saturation** | Dim light washes out contrast and colour |
+| **Colour cast**: cool (blue dusk), warm, or "lamp" (orange sodium street lights) | The colour of the light source |
+| **Grain**, mostly brightness speckles plus a little colour | The camera boosts its sensor in the dark |
+| Saved as **JPEG quality 85** | A phone compresses its photos too |
+
+Three levels: **shade**, **dusk** and **night**, each a *range*, so every photo gets slightly different values, like real evenings. The values come from a fingerprint of the photo's name, so the exam is the same every time it is rebuilt.
+
+**Only the pixels change, never where things are**, so the label files are copied as they are. That is why darkening is "free" training data later (Task 3).
+
+### Why the dark photos are an exam, never training data
+They are made from the **test** photos. If we trained on them, the model would have seen these exact scenes, and the dark score would lie. Task 3 makes darkened copies of **training** photos instead.
+
+### The evaluation notebook
+One notebook for every future comparison: a list of models (`MODELS`) × a list of exams (normal, shade, dusk, night). It prints recall, precision and mAP50 for each pair, the **drop** compared with the normal exam, recall per class, three night photos with the model's boxes, and saves everything as JSON in Drive. It runs on CPU, so there is no waiting for a GPU.
+
+### What was checked
+- The dark exam was built from the 235 test photos (3 levels × 235 = 705 photos, labels copied; `datasets/dark-test.zip`, 306 MB because grace's original photos are large).
+- A side-by-side of the original and the three levels looks like real shade, dusk and night (checked by eye).
+- The notebook's cells are valid Python, and its unpacking step was run on the real zips: 235 photos and 235 labels in each of the 4 exams.
+- **Not yet run:** the scoring itself (Steps 5 to 8) needs Colab, because YOLO isn't installed on our laptops.
+
+### Check questions
+1. Why does a gamma curve look more like real low light than simply multiplying every pixel by 0.5?
+2. Why can the label files be copied unchanged to the dark photos?
+3. Why must the dark exam never be used for training, and where will Task 3's dark training photos come from instead?
+4. In the results, recall drops a lot at night but mAP50 drops less. What would that tell you about how the model behaves in the dark?
