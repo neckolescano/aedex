@@ -3,6 +3,9 @@
 **Branch:** `hotspot-map`
 **Goal:** a Flutter app screen that shows **where breeding sites were found** on a map, so a barangay or clean-up group can see which streets need cleaning first.
 
+## Next: app features (agreed 2026-11-29)
+The app's next three features (Fix the label, Shared online map, Clean-up proof and barangay report) and **your part in each** are in [`docs/app-feature-roadmap.md`](../app-feature-roadmap.md). Read it before starting new work.
+
 ## The model is ready (model v1)
 The team decided to build the app with **model v1 now** and swap in model v2 later (2026-11-26). Member 1 shares a Google Drive folder `app-model/` with the phone model (`aedex-v1.tflite`) and `labels.txt`. **Read [`docs/model-for-app.md`](../model-for-app.md) first:** it explains the input, the output, the thresholds, and how to build the app so v2 is a file swap, not a code change.
 

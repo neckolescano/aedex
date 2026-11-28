@@ -8,6 +8,7 @@ Instructions for AI assistants (Claude Code reads this file automatically). Huma
 - Repo: https://github.com/neckolescano/aedex
 - How every part was built and why: `BUILD-WALKTHROUGH.md`
 - Quick start and credits: `README.md`
+- Next app features and who does what: `docs/app-feature-roadmap.md` (Fix the label → Shared online map → Clean-up proof and barangay report)
 
 ## Who you are helping
 1. Run `git config user.name` and `git config user.email`, and match them against the roster below.

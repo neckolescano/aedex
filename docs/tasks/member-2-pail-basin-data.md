@@ -3,6 +3,9 @@
 **Branch:** `basin-dataset-v2`
 **Goal:** build **dataset v2** = dataset v1 + a new class, **Pail-Basin** (class 7), with enough good examples that the model can learn it.
 
+## Next: app features (agreed 2026-11-29)
+The app's next three features (Fix the label, Shared online map, Clean-up proof and barangay report) and **your part in each** are in [`docs/app-feature-roadmap.md`](../app-feature-roadmap.md). Read it before starting new work.
+
 ## Why this matters
 Pails, buckets and basins are some of the most common breeding sites in Philippine yards, but our first model can't see them: the only data we had was 36 boxes, far too few. You are fixing that. The final model (built by Member 1) is trained on the dataset you produce.
 
