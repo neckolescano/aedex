@@ -120,6 +120,7 @@ All `box` values use the same `[x_center, y_center, width, height]` from 0 to 1 
    - classes are mapped **by name** (from `data.yaml`), so a future `labels.txt` with Pail-Basin cannot shift them
    - **all photos with the same `group` go to the same split** (no leakage: near-identical shots of one yard must not be in train and test at once)
    - the split comes from a **hash of the group name**, so adding new batches never moves old photos between train and test; about **20% of groups form the Philippine test set**, never used for training
+   - in practice: put the export zips (raw, or re-downloaded from Roboflow after review) into `datasets/app/` and run `python scripts/merge_datasets.py`; the Philippine test set is written to its own folder `test-ph/`, so the original `test/` stays the same exam for every model
 
 ## For the app (Member 3)
 - Keep unexported examples in the app's own storage, not in the phone's gallery.

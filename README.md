@@ -47,7 +47,8 @@ Datasets are not stored on GitHub. Ask the team for the two source zips, or down
 3. Build the merged dataset: `python scripts/merge_datasets.py --zip`
 4. Train: upload `datasets/merged/merged-v1.zip` and run `notebooks/train_baseline_kaggle.ipynb` on Kaggle (or `train_baseline.ipynb` on Google Colab). Each notebook explains itself step by step.
 5. Download the `best.pt` it saves into `models/`, and add the scores to `docs/results.md`.
-6. For the phone app: run `notebooks/export_tflite.ipynb` on Colab (no GPU needed). It saves the `.tflite` model and `labels.txt` to Google Drive.
+6. App photos (Feature 1): put the app's export zips into `datasets/app/`; the merge script checks them, adds them, and writes a Philippine test set `test-ph/`.
+7. For the phone app: run `notebooks/export_tflite.ipynb` on Colab (no GPU needed). It saves the `.tflite` model and `labels.txt` to Google Drive.
 
 The scripts need only Python 3; the notebooks install everything else themselves.
 

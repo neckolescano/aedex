@@ -72,7 +72,7 @@ User scans → fixes labels → app saves photo + boxes (if sharing is on)
 ### Member 1 (model): the training-data pipeline
 1. **Write `docs/app-training-data.md`:** the exact export format above, agreed with Member 3 before he builds the save step. *Done 2026-11-29: format version 1, with `scripts/check_app_export.py` and a sample in `docs/samples/app-export-sample/`.*
 2. **Collect** the zips from testers (and later from the server), unpack them into `datasets/app/` (not on GitHub), and check them with `scripts/inspect_dataset.py`.
-3. **Add the app as a source in `scripts/merge_datasets.py`** (id `app`, classes mapped by name). Two rules:
+3. **Add the app as a source in `scripts/merge_datasets.py`** (id `app`, classes mapped by name). *Done 2026-11-29: drop exports into `datasets/app/`; see BUILD-WALKTHROUGH Part 10.* Two rules:
    - **Group photos by scan session** so near-identical shots of one yard never land in both train and test (same leakage rule as before).
    - **A fixed share (about 20%) goes to a new "Philippine test set" and never to training.** This finally answers "how does the model do in our yards?".
 4. **Retrain** when about 300 reviewed photos have come in: fine-tune from the current best model, and compare old vs new on three exams: the original test set, the dark test set (low-light plan) and the Philippine test set. Ship only if recall improves without losing much elsewhere.
