@@ -1,0 +1,51 @@
+{
+  "format_version": 1,
+  "id": "app_k7m2q9xa_20261129_003",
+  "group": "k7m2q9xa_20261129",
+  "date": "2026-11-29",
+  "kind": "scan",
+  "user_action": "corrected",
+  "model_version": "v1",
+  "conf_threshold": 0.15,
+  "consent_version": 1,
+  "image": {
+    "width": 960,
+    "height": 1280
+  },
+  "model_boxes": [
+    {
+      "class": "Bottle",
+      "conf": 0.18,
+      "box": [
+        0.2,
+        0.22,
+        0.14,
+        0.12
+      ]
+    }
+  ],
+  "final_boxes": [
+    {
+      "class": "Cup",
+      "box": [
+        0.529833,
+        0.53575,
+        0.557667,
+        0.5565
+      ],
+      "source": "user_added"
+    }
+  ],
+  "removed_boxes": [
+    {
+      "class": "Bottle",
+      "conf": 0.18,
+      "box": [
+        0.2,
+        0.22,
+        0.14,
+        0.12
+      ]
+    }
+  ]
+}

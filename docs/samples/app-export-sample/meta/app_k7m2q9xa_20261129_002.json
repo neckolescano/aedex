@@ -1,0 +1,40 @@
+{
+  "format_version": 1,
+  "id": "app_k7m2q9xa_20261129_002",
+  "group": "k7m2q9xa_20261129",
+  "date": "2026-11-29",
+  "kind": "scan",
+  "user_action": "corrected",
+  "model_version": "v1",
+  "conf_threshold": 0.15,
+  "consent_version": 1,
+  "image": {
+    "width": 640,
+    "height": 640
+  },
+  "model_boxes": [
+    {
+      "class": "Cup",
+      "conf": 0.42,
+      "box": [
+        0.434031,
+        0.633422,
+        0.507078,
+        0.639438
+      ]
+    }
+  ],
+  "final_boxes": [
+    {
+      "class": "Plastic-Container",
+      "box": [
+        0.434031,
+        0.633422,
+        0.507078,
+        0.639438
+      ],
+      "source": "relabeled"
+    }
+  ],
+  "removed_boxes": []
+}

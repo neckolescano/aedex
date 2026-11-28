@@ -1,0 +1,40 @@
+{
+  "format_version": 1,
+  "id": "app_k7m2q9xa_20261129_001",
+  "group": "k7m2q9xa_20261129",
+  "date": "2026-11-29",
+  "kind": "scan",
+  "user_action": "confirmed",
+  "model_version": "v1",
+  "conf_threshold": 0.15,
+  "consent_version": 1,
+  "image": {
+    "width": 577,
+    "height": 1280
+  },
+  "model_boxes": [
+    {
+      "class": "Tire",
+      "conf": 0.91,
+      "box": [
+        0.50034,
+        0.448529,
+        0.999321,
+        0.44424
+      ]
+    }
+  ],
+  "final_boxes": [
+    {
+      "class": "Tire",
+      "box": [
+        0.50034,
+        0.448529,
+        0.999321,
+        0.44424
+      ],
+      "source": "model"
+    }
+  ],
+  "removed_boxes": []
+}
