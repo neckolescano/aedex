@@ -11,7 +11,13 @@ What it does, in order:
   5. Assigns train/valid/test while keeping all copies of one photo in the same split (no leakage):
        - "keep":    keep the source's own split, but move leaking photos into train.
        - "resplit": make a fresh 80/10/10 split that spreads every class across all three splits.
+       - "hash":    (app photos) a stable split from a fingerprint of each photo group, and a separate
+                    Philippine test set "test-ph" (see docs/app-training-data.md).
   6. Writes the merged dataset + data.yaml + a MERGE-REPORT.txt, and can zip it for Google Colab.
+
+App photos: drop the app's export zips (raw, or re-exported from Roboflow after review) into
+datasets/app/. While that folder is empty or missing, the app source is skipped and the result is the
+same as before. The first time app photos go in, bump VERSION so old and new datasets aren't confused.
 
 Usage (from the project folder):
   python scripts/merge_datasets.py                 # builds datasets/merged/v1
@@ -33,6 +39,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from inspect_dataset import IMAGE_EXTS, Source, original_name, parse_data_yaml, split_of  # noqa: E402
+from check_app_export import check as check_app_export  # noqa: E402
 
 PROJECT = Path(__file__).resolve().parent.parent
 VERSION = "v1"
@@ -57,10 +64,24 @@ SOURCES = [
                 "Pot": "Vase", "Tire": "Tire"},
         "split": "resplit",    # its Pot boxes sat almost all in train; a fresh split spreads them out
     },
+    {
+        "id": "app",
+        "path": "datasets/app",  # a folder of app exports (.zip or folders), format: docs/app-training-data.md
+        "kind": "app",           # classes are read by NAME from each export, so no "map" is needed
+        "optional": True,        # skipped while the folder is empty or missing
+        "split": "hash",         # stable split by photo group + the Philippine test set (hash_split)
+    },
 ]
 
 SPLIT_RATIOS = {"valid": 0.10, "test": 0.10}   # the rest goes to train
 SEED = 42                                       # same seed = same split every time we rebuild
+
+# App photos: share of photo GROUPS (one phone, one day) per split. "test-ph" is the Philippine test
+# set: its own folder, never trained on, so the original test/ stays the same exam for every model.
+APP_SHARES = {"test-ph": 0.20, "valid": 0.10}  # the rest goes to train
+APP_SPLIT_SALT = "aedex-app-split-v1"           # changing this would reshuffle every app photo: don't
+APP_ID = re.compile(r"app_([a-z0-9]{8})_(\d{8})_\d{3}")
+SPLITS = ("train", "valid", "test", "test-ph")
 
 
 # ---------------------------------------------------------------- reading one source
@@ -133,6 +154,82 @@ def read_source(cfg, stats):
     return items
 
 
+def app_exports(folder: Path):
+    """Every export inside the app folder: .zip files and unzipped folders that hold a data.yaml."""
+    if not folder.is_dir():
+        return []
+    return sorted(p for p in folder.iterdir()
+                  if (p.is_file() and p.suffix.lower() == ".zip") or (p.is_dir() and (p / "data.yaml").exists()))
+
+
+def read_app_source(cfg, stats):
+    """
+    Reads app exports (docs/app-training-data.md). Different from the other sources in four ways:
+      - a raw export must pass scripts/check_app_export.py first (privacy: no EXIF, no location);
+        one that fails is skipped entirely
+      - an export re-downloaded from Roboflow after review has no export.json and no info files, and
+        Roboflow renames the photos ("..._jpg.rf.<hash>.jpg"); it is accepted as "reviewed"
+      - the photo group (one phone, one day) is read from the photo's NAME, app_<install>_<date>_<n>,
+        because the name is the one thing that survives Roboflow
+      - classes are matched by NAME, so an export made with a longer labels.txt (Pail-Basin) still fits
+    """
+    s = stats[cfg["id"]]
+    items, seen = [], set()
+    for export in app_exports(PROJECT / cfg["path"]):
+        src = Source(export)
+        reviewed = "export.json" not in src.files
+        if not reviewed:
+            errors, _, _ = check_app_export(src)
+            if errors:
+                s["exports skipped: failed check_app_export.py"] += 1
+                print(f"  SKIPPED {export.name}: {len(errors)} error(s); run scripts/check_app_export.py on it")
+                continue
+        yaml = next((f for f in src.files if posixpath.basename(f).lower() == "data.yaml"), None)
+        if yaml is None:
+            s["exports skipped: no data.yaml"] += 1
+            continue
+        names = parse_data_yaml(src.read_text(yaml))["names"] or []
+        unknown = [n for n in names if n not in CLASSES]
+        if unknown:
+            sys.exit(f"[app] {export.name} has classes we don't train yet: {unknown}. Add them to CLASSES first.")
+        s["exports reviewed in Roboflow" if reviewed else "exports NOT reviewed yet"] += 1
+
+        labels = set(src.files)
+        for img in src.files:
+            if posixpath.splitext(img)[1].lower() not in IMAGE_EXTS or "/images/" not in f"/{img}":
+                continue
+            m = APP_ID.search(original_name(img))
+            if not m:
+                s["skipped: photo name is not app_<install>_<date>_<n>"] += 1
+                continue
+            if m.group(0) in seen:                      # the same example exported or reviewed twice
+                s["skipped: duplicate of an earlier export"] += 1
+                continue
+            seen.add(m.group(0))
+            lab = label_path_for(img)
+            if lab not in labels:
+                s["removed: no label file"] += 1
+                continue
+            boxes = []
+            for r in (r.split() for r in src.read_text(lab).splitlines() if r.strip()):
+                if len(r) < 5 or (len(r) > 5 and len(r) % 2 == 0):
+                    s["bad label lines skipped"] += 1
+                    continue
+                cls, x, y, w, h = to_box(r)
+                if not 0 <= cls < len(names):
+                    s["bad label lines skipped"] += 1
+                    continue
+                x, y, w, h = clamp_box(x, y, w, h)
+                if w > 0 and h > 0:
+                    boxes.append((CLASSES.index(names[cls]), x, y, w, h))
+            if not boxes:
+                s["kept: background (user confirmed: no containers)"] += 1
+            s["photos from reviewed exports" if reviewed else "photos NOT reviewed yet"] += 1
+            items.append({"src": src, "source": cfg["id"], "image": img, "split": None,
+                          "group": f"app:{m.group(1)}_{m.group(2)}", "boxes": boxes})
+    return items
+
+
 # ---------------------------------------------------------------- splitting
 def keep_split(items, stats, source_id):
     """Keep each photo's split, but if copies of one photo sit in two splits, put them all in train."""
@@ -176,9 +273,30 @@ def resplit(items, seed):
                 m["split"] = split
 
 
+def hash_split_of(group: str) -> str:
+    """
+    A group's split from a fingerprint (SHA-1) of its name, turned into a number between 0 and 1.
+    Unlike a shuffle, the answer depends ONLY on this group's name: adding new batches of app photos
+    never moves an old group to another split. So a photo that was once in the Philippine test set
+    stays there, and the model never gets to train on its own exam.
+    """
+    n = int(hashlib.sha1(f"{APP_SPLIT_SALT}:{group}".encode()).hexdigest()[:8], 16) / 0xFFFFFFFF
+    if n < APP_SHARES["test-ph"]:
+        return "test-ph"
+    if n < APP_SHARES["test-ph"] + APP_SHARES["valid"]:
+        return "valid"
+    return "train"
+
+
+def hash_split(items):
+    for it in items:
+        it["split"] = hash_split_of(it["group"])
+
+
 # ---------------------------------------------------------------- writing
-def write_dataset(items, out: Path):
-    for split in ("train", "valid", "test"):
+def write_dataset(items, out: Path, used_sources):
+    has_ph = any(it["split"] == "test-ph" for it in items)
+    for split in ("train", "valid", "test") + (("test-ph",) if has_ph else ()):
         (out / split / "images").mkdir(parents=True, exist_ok=True)
         (out / split / "labels").mkdir(parents=True, exist_ok=True)
     for it in items:
@@ -199,10 +317,13 @@ def write_dataset(items, out: Path):
 
     yaml = [
         "# Merged by scripts/merge_datasets.py. Paths are relative to this file's folder.",
-        "train: train/images", "val: valid/images", "test: test/images", "",
+        "train: train/images", "val: valid/images", "test: test/images",
+    ] + (["# Philippine test set: app photos from real yards, never trained on",
+          "test_ph: test-ph/images"] if has_ph else []) + [
+        "",
         f"nc: {len(CLASSES)}", f"names: {CLASSES}", "",
         "sources:",
-    ] + [f"  - {s['id']}: {s['path']}" for s in SOURCES]
+    ] + [f"  - {s['id']}: {s['path']}" for s in SOURCES if s["id"] in used_sources]
     (out / "data.yaml").write_text("\n".join(yaml) + "\n")
 
 
@@ -212,18 +333,22 @@ def report(items, stats):
         lines.append(f"  {sid}")
         for k, v in s.items():
             lines.append(f"    {k}: {v}")
+    has_ph = any(it["split"] == "test-ph" for it in items)
+    splits = ("train", "valid", "test") + (("test-ph",) if has_ph else ())
     lines += ["", "Images per split:"]
     per_split = collections.Counter(it["split"] for it in items)
-    for sp in ("train", "valid", "test"):
-        lines.append(f"  {sp:<5} {per_split[sp]:6d}")
-    lines += ["", "Boxes per class (train / valid / test / total):"]
+    for sp in splits:
+        lines.append(f"  {sp:<7} {per_split[sp]:6d}")
+    lines += ["", f"Boxes per class ({' / '.join(splits)} / total):"]
     counts = collections.defaultdict(collections.Counter)
     for it in items:
         for b in it["boxes"]:
             counts[it["split"]][b[0]] += 1
     for i, name in enumerate(CLASSES):
-        t, v, te = counts["train"][i], counts["valid"][i], counts["test"][i]
-        lines.append(f"  {i} {name:<18} {t:6d} {v:6d} {te:6d} {t + v + te:7d}")
+        per = [counts[sp][i] for sp in splits]
+        lines.append(f"  {i} {name:<18} " + " ".join(f"{n:6d}" for n in per) + f" {sum(per):7d}")
+    if has_ph:
+        lines += ["", "test-ph = the Philippine test set (app photos, never trained on)."]
     return "\n".join(lines)
 
 
@@ -243,19 +368,30 @@ def main():
         shutil.rmtree(out)
 
     stats = collections.defaultdict(collections.Counter)
-    items = []
+    items, used = [], set()
     for cfg in SOURCES:
+        if cfg.get("optional") and not app_exports(PROJECT / cfg["path"]):
+            print(f"Skipping {cfg['id']}: nothing in {cfg['path']} yet")
+            continue
         print(f"Reading {cfg['id']} ...")
-        got = read_source(cfg, stats)
-        if cfg["split"] == "keep":
-            keep_split(got, stats, cfg["id"])
+        if cfg.get("kind") == "app":
+            got = read_app_source(cfg, stats)
+            hash_split(got)
+            if stats[cfg["id"]]["photos NOT reviewed yet"]:
+                print(f"  WARNING: {stats[cfg['id']]['photos NOT reviewed yet']} app photos were not reviewed in "
+                      "Roboflow. Fine for testing; review them before training a model we ship.")
         else:
-            resplit(got, SEED)
+            got = read_source(cfg, stats)
+            if cfg["split"] == "keep":
+                keep_split(got, stats, cfg["id"])
+            else:
+                resplit(got, SEED)
         stats[cfg["id"]]["images kept"] = len(got)
         items += got
+        used.add(cfg["id"])
 
     print(f"Writing {len(items)} images to {out} ...")
-    write_dataset(items, out)
+    write_dataset(items, out, used)
     text = report(items, stats)
     (out / "MERGE-REPORT.txt").write_text(text + "\n")
     print()

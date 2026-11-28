@@ -508,3 +508,41 @@ A JPEG file is a row of **segments**, each starting with the byte `FF` and a mar
 2. Why must the app apply the photo's rotation *before* removing EXIF?
 3. Five photos from one phone on one day: why must they all be in the same split?
 4. Why is the scan id left out of the info file, even though it would make debugging easier?
+
+## Part 10: App photos in the merge script (2026-11-29)
+
+**File:** [`scripts/merge_datasets.py`](scripts/merge_datasets.py), a new source `app`.
+**Why:** Feature 1 turns users' corrected scans into exports (Part 9). This step makes them training data: drop export zips into `datasets/app/`, run the merge, and they join the dataset safely. It is ready before the first real exports arrive, tested on the sample.
+
+### How app photos differ from VisText and grace's
+
+| | VisText, grace's | App photos |
+|---|---|---|
+| Classes | Matched by a `map` we wrote by hand | Matched **by name** from each export's `data.yaml` (an export made with Pail-Basin in `labels.txt` still fits) |
+| Privacy | Checked once, when we chose the dataset | **Every raw export runs `check_app_export.py` first**; one that fails (for example a photo with EXIF) is skipped entirely |
+| Reviewed? | Already labeled | Usually re-downloaded from Roboflow after review; unreviewed exports are merged with a loud warning |
+| Photo group | From Roboflow's file names | From **our** file name `app_<install>_<date>_<n>`: Roboflow renames files and drops our info files, but keeps the start of the name |
+| Split | `keep` or `resplit` (a seeded shuffle) | **`hash`**: a stable split, plus the **Philippine test set** |
+
+### The hash split, in plain words
+A shuffle depends on *all* the photos: add one new photo, and the whole order changes, so a photo that sat in the test set last month could land in train today. Then the model would train on its own exam, and the test score would lie.
+
+The hash split gives each group a number from 0 to 1 using a fingerprint (SHA-1) of **only its own name**. Below 0.20 → `test-ph`, below 0.30 → `valid`, the rest → `train`. A name always gives the same fingerprint, so a group's split never changes, however many batches come later.
+
+### Why a separate `test-ph` folder
+The original `test/` stays **exactly** the same exam, so every model (v1, low-light, v2) is compared on the same photos. `test-ph/` is a second exam made only of real app photos from Philippine yards, the question we could not answer before: how does the model do in *our* yards? `data.yaml` gets a `test_ph:` line when it exists.
+
+### What was checked
+- **Nothing changed for v1:** with `datasets/app/` empty, a rebuild matched the existing `datasets/merged/v1` byte for byte (9,959 files, 0 differences).
+- **Test exports** (sample as a raw zip, the same sample again, a deliberately broken export, 60 Roboflow-style reviewed exports): the broken one was skipped (11 errors), the 4 duplicates were skipped, the 120 reviewed photos were read despite Roboflow's renamed files, and the original `test/` stayed at 235 photos.
+- **No group was split** across splits (61 groups), and `inspect_dataset.py` found no leakage.
+- **Stable:** adding a new batch moved **0** of the 124 earlier app photos to another split.
+- **Shares:** over 20,000 made-up groups, 20.0% `test-ph`, 10.1% `valid`, 70% `train`.
+- The test exports and test datasets were deleted afterwards.
+- **Not yet done:** real exports from the app (Member 3, from Tuesday) and training with them.
+
+### Check questions
+1. Why can't the app photos use the same seeded shuffle (`resplit`) as grace's?
+2. Roboflow renames `app_k7m2q9xa_20261129_001.jpg` to `app_k7m2q9xa_20261129_001_jpg.rf.<hash>.jpg` and drops our info files. How does the script still know which group the photo belongs to?
+3. Why does the Philippine test set get its own folder instead of joining `test/`?
+4. A raw export has one photo that still carries EXIF data. What happens to the other photos in that export, and why is that the safer choice?
